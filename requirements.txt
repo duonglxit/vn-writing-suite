@@ -1,0 +1,5 @@
+# Python dependencies for vn-writing-suite
+markitdown[all]
+markdown-it-py
+Pygments
+python-docx

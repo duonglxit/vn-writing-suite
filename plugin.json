@@ -1,0 +1,11 @@
+{
+  "name": "vn-writing-suite",
+  "displayName": "Vietnamese Writing Suite",
+  "version": "1.0.0",
+  "description": "Bộ skill soạn thảo văn bản hành chính EVN, biên tập tiếng Việt tự nhiên (humanizer-vi), chuyển đổi tài liệu sang Markdown và xuất PDF A4.",
+  "suggestedPrompts": [
+    "Biên tập lại tài liệu tiếng Việt này cho tự nhiên như người viết",
+    "Soạn công văn/báo cáo EVN chuẩn thể thức NĐ 30/2020 và xuất file .docx",
+    "Chuyển đổi file PDF/DOCX sang Markdown hoặc xuất Markdown ra PDF A4"
+  ]
+}
