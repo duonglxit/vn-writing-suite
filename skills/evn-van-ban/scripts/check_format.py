@@ -25,6 +25,7 @@ MARGIN_RANGES = {
 }
 
 PROPER_STARTERS = {"Đắk", "Phú", "Khánh", "Gia", "Quảng", "Huế", "Đà", "Việt", "Miền", "Tây", "Nam", "Bắc"}
+NO_KINH_GUI_TITLES = {"QUYẾT ĐỊNH", "NGHỊ QUYẾT", "THÔNG BÁO", "THÔNG BÁO MỜI HỌP", "GIẤY MỜI", "BIÊN BẢN", "PHIẾU GIAO NHIỆM VỤ"}
 
 
 def mm(emu_val) -> float:
@@ -56,14 +57,13 @@ def _resolve_default_font(doc) -> str:
 
 
 def _estimate_signature_gap_pt(tbl) -> float | None:
-    """Ước lượng khoảng trống vùng ký số ở cột phải bảng cuối (đơn vị pt)."""
+    """Ước lượng khoảng trống vùng ký số ở cột phải bảng chữ ký (đơn vị pt)."""
     if len(tbl.columns) < 2:
         return None
-    right_cell = tbl.rows[0].cells[1]
+    right_cell = tbl.rows[0].cells[-1]
     paras = [p for p in right_cell.paragraphs]
     if len(paras) < 2:
         return None
-    # Tìm đoạn cuối có tên người ký (không trống) và đoạn chức vụ trước đó
     non_empty_indices = [i for i, p in enumerate(paras) if p.text.strip()]
     if len(non_empty_indices) < 2:
         return None
@@ -77,11 +77,53 @@ def _estimate_signature_gap_pt(tbl) -> float | None:
         if i < name_idx:
             gap += sa
         if role_idx < i < name_idx and not paras[i].text.strip():
-            # Mỗi dòng trống cỡ 13pt chiếm tối thiểu ~13pt
             sizes = [r.font.size.pt for r in paras[i].runs if r.font.size]
             line_pt = sizes[0] if sizes else 13.0
             gap += max(line_pt, 12.0)
     return gap
+
+
+def _check_kinh_gui(doc, full_text: str, issues: list[str]):
+    """Kiểm tra quy định mục 'Kính gửi:' theo QĐ 9779 Mục II.10."""
+    first_lines = {p.text.strip().upper() for p in doc.paragraphs[:12] if p.text.strip()}
+    forbidden_hit = next((t for t in NO_KINH_GUI_TITLES if t in first_lines), None)
+
+    for idx, p in enumerate(doc.paragraphs):
+        txt = p.text.strip()
+        if not txt.startswith("Kính gửi:"):
+            continue
+        if forbidden_hit:
+            issues.append(f"[Kính gửi] Loại văn bản '{forbidden_hit}' không có mục 'Kính gửi:' (QĐ 9779 điểm 10.c).")
+            break
+
+        # Kiểm tra Kính gửi nhiều dòng
+        if txt == "Kính gửi:":
+            li = mm(p.paragraph_format.left_indent)
+            if li < 10.0 and p.alignment != WD_ALIGN_PARAGRAPH.CENTER and not p.text.startswith(" "):
+                issues.append("[Kính gửi] Khi gửi từ 2 nơi trở lên, 'Kính gửi:' không đặt sát lề trái 0mm (cần thụt cân đối vào giữa ~25–30mm).")
+
+            rec_paras = []
+            for j in range(idx + 1, min(idx + 15, len(doc.paragraphs))):
+                nt = doc.paragraphs[j].text.strip()
+                if not nt:
+                    continue
+                if nt.startswith("-"):
+                    rec_paras.append(doc.paragraphs[j])
+                else:
+                    break
+            if rec_paras:
+                first_dash_mm = round(mm(rec_paras[0].paragraph_format.left_indent) + mm(rec_paras[0].paragraph_format.first_line_indent), 1)
+                if li >= 10.0 and first_dash_mm < li + 10.0:
+                    issues.append("[Kính gửi] Gạch đầu dòng '-' phải thẳng hàng dưới dấu ':' của 'Kính gửi:'.")
+                for r_i, rp in enumerate(rec_paras):
+                    rt = rp.text.strip()
+                    expected_sep = "." if r_i == len(rec_paras) - 1 else ";"
+                    if not rt.endswith(expected_sep):
+                        issues.append(f"[Kính gửi] Dòng '{rt}' phải kết thúc bằng dấu '{expected_sep}'.")
+                        break
+        if "Nơi nhận:" in full_text and "GIẤY ĐỀ XUẤT" not in first_lines and "Như trên" not in full_text:
+            issues.append("[Nơi nhận] Văn bản có 'Kính gửi:' (CV/TTr/BC) bắt buộc có '- Như trên;' dưới mục 'Nơi nhận:'.")
+        break
 
 
 def check_docx(path: Path) -> list[str]:
@@ -143,8 +185,10 @@ def check_docx(path: Path) -> list[str]:
         p.text for row in doc.tables[0].rows for cell in row.cells for p in cell.paragraphs if p.text.strip()
     ) if doc.tables else "\n".join(p.text for p in doc.paragraphs[:15] if p.text.strip())
 
+    # Không bắt lỗi "PHÒNG VT&CNTT" ở tiêu đề cơ quan ban hành nếu là tên riêng, chỉ bắt khi dùng như mã viết tắt
+    body_and_footer_text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     for bad, good in BAD_ABBRS.items():
-        if bad in full_text:
+        if bad in body_and_footer_text or (doc.tables and len(doc.tables) >= 2 and any(bad in p.text for r in doc.tables[-1].rows for c in r.cells for p in c.paragraphs)):
             issues.append(f"[Viết tắt] Dùng '{bad}' sai chuẩn QĐ 9779 -> sửa thành '{good}'.")
 
     if re.search(r"\bDLPC\b", full_text):
@@ -166,12 +210,16 @@ def check_docx(path: Path) -> list[str]:
     if "./." not in full_text:
         issues.append("[D-Office] Thiếu ký hiệu kết thúc './.' ở cuối nội dung để hệ thống chèn chữ ký nháy.")
 
-    if len(doc.tables) >= 2:
-        sig_gap = _estimate_signature_gap_pt(doc.tables[-1])
+    # Tìm bảng chữ ký (bảng 2+ cột cuối cùng chứa vùng ký, bỏ qua bảng phụ lục dữ liệu nhiều dòng)
+    sig_tables = [t for t in doc.tables[1:] if len(t.rows) <= 2 and len(t.columns) >= 2]
+    if sig_tables:
+        sig_gap = _estimate_signature_gap_pt(sig_tables[-1])
         if sig_gap is not None and sig_gap < 85.0:
             issues.append(
                 f"[D-Office] Khoảng trống vùng chữ ký (~{sig_gap:.0f}pt) nhỏ hơn mức tối thiểu 07–11 dòng đơn (~90–110pt)."
             )
+
+    _check_kinh_gui(doc, full_text, issues)
 
     if "PHỤ LỤC" in full_text:
         issues.append("[Phụ lục] Phát hiện viết in hoa 'PHỤ LỤC' -> quy định viết thường 'Phụ lục'.")
@@ -185,8 +233,9 @@ def check_docx(path: Path) -> list[str]:
         if first_word[0].isupper() and not is_all_caps and first_word not in PROPER_STARTERS:
             issues.append(f"[Trích yếu CV] Chữ đầu sau 'V/v' không viết hoa (gặp 'V/v {first_word}').")
 
-    if "Lưu:" in full_text and not re.search(r"Lưu:\s*VT\b", full_text):
-        issues.append("[Nơi nhận] Mục 'Lưu:' thiếu 'VT' (chuẩn: 'Lưu: VT, <Đơn vị>.').")
+    has_vt_number = bool(re.search(r"ĐLPC|EVNCPC", header_text))
+    if "Lưu:" in full_text and has_vt_number and not re.search(r"Lưu:\s*VT\b", full_text):
+        issues.append("[Nơi nhận] Văn bản lấy số cơ quan nhưng mục 'Lưu:' thiếu 'VT' (chuẩn: 'Lưu: VT, <Đơn vị>.').")
 
     if re.search(r"[^\S\r\n](?:[,;:]|\.(?!\.\.))", full_text):
         issues.append("[Đánh máy] Có khoảng trắng thừa trước dấu câu (`,` `.` `;` `:`).")

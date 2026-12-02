@@ -1,15 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "EVNCPC / PC Đắk Lắk Document Input Schema",
-  "description": "Cấu trúc JSON đầu vào chính xác cho script skills/evn-van-ban/scripts/build_docx.py (chuẩn NĐ 30/2020/NĐ-CP & QĐ 9779/QĐ-EVNCPC).",
+  "description": "Cấu trúc JSON đầu vào chính xác cho script skills/evn-van-ban/scripts/build_docx.py (chuẩn NĐ 30/2020/NĐ-CP, QĐ 9779/QĐ-EVNCPC và mẫu D-Office ĐLPC).",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "type": {
       "type": "string",
-      "enum": ["CV", "QD", "QĐ", "TTR", "BC", "TB", "PA", "KH", "HD", "BB", "GM", "GGT", "NQ"],
+      "enum": ["CV", "QD", "QĐ", "TTR", "DX", "BC", "TB", "PA", "KH", "HD", "BB", "GM", "GGT", "NQ", "GNV", "PLL"],
       "default": "CV",
-      "description": "Mã loại văn bản. Với TTR script tự chuyển thành ký hiệu 'TTr' trong Số/ký hiệu; với QD/QĐ và NQ sinh thêm khối thẩm quyền + căn cứ + từ truyền lệnh; với BB sinh bố cục chữ ký 2 cột THƯ KÝ | CHỦ TỌA."
+      "description": "Mã loại văn bản. TTR->'TTr'; DX=Giấy đề xuất nội bộ D-Office (Lưu đồ 5); GNV=Phiếu giao nhiệm vụ / Phân công; PLL=Phiếu liên lạc nội bộ (Lưu đồ 4); TB+meeting_info=Thông báo mời họp (mẫu ĐLPC); GM+meeting_info=Giấy mời (Mẫu 1.7 QĐ 9779); QD/QĐ/NQ=Quyết định/Nghị quyết; BB=Biên bản."
+    },
+    "internal_level": {
+      "type": "boolean",
+      "description": "Mặc định true với DX, GNV, PLL. Khi true, header mặc định là 'CÔNG TY ĐIỆN LỰC ĐẮK LẮK / PHÒNG {unit_code}' và 'Số:       ' không lấy số Văn thư Công ty (trừ khi ghi đè)."
     },
     "unit_code": {
       "type": "string",
@@ -18,17 +22,15 @@
     },
     "parent_org": {
       "type": "string",
-      "default": "TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG",
-      "description": "Tên cơ quan, tổ chức chủ quản trực tiếp (in hoa)."
+      "description": "Tên cơ quan, tổ chức chủ quản trực tiếp (in hoa). Mặc định: 'TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG' (hoặc 'CÔNG TY ĐIỆN LỰC ĐẮK LẮK' khi internal_level=true)."
     },
     "org": {
       "type": "string",
-      "default": "CÔNG TY ĐIỆN LỰC ĐẮK LẮK",
-      "description": "Tên cơ quan, tổ chức ban hành văn bản (in hoa, đậm)."
+      "description": "Tên cơ quan, tổ chức ban hành văn bản (in hoa, đậm). Mặc định: 'CÔNG TY ĐIỆN LỰC ĐẮK LẮK' (hoặc 'PHÒNG {unit_code}' khi internal_level=true)."
     },
     "number": {
       "type": "string",
-      "description": "Chuỗi Số, ký hiệu đầy đủ (ví dụ: 'Số: 05/ĐLPC-VTCNTT' hoặc 'Số:       /QĐ-ĐLPC'). Nếu bỏ trống, script tự sinh 'Số:       /ĐLPC-{unit_code}' cho CV hoặc 'Số:       /{doc_code}-ĐLPC' cho loại khác."
+      "description": "Chuỗi Số, ký hiệu đầy đủ (ví dụ: 'Số: 05/ĐLPC-VTCNTT', 'Số:       /QĐ-ĐLPC', hoặc 'Số:       ' với văn bản nội bộ D-Office)."
     },
     "date_line": {
       "type": "string",
@@ -37,11 +39,11 @@
     },
     "title": {
       "type": "string",
-      "description": "Tên loại văn bản khi type khác 'CV' (ví dụ: 'QUYẾT ĐỊNH', 'TỜ TRÌNH', 'BÁO CÁO', 'BIÊN BẢN')."
+      "description": "Tên loại văn bản khi type khác 'CV' (tự điền mặc định theo type nếu bỏ trống, ví dụ: 'THÔNG BÁO MỜI HỌP', 'GIẤY ĐỀ XUẤT', 'PHIẾU GIAO NHIỆM VỤ')."
     },
     "abstract": {
       "type": "string",
-      "description": "Trích yếu nội dung văn bản. Với CV bắt đầu bằng 'V/v ...' (mặc định 'V/v ...'); với văn bản có tên loại đặt dưới title (ví dụ: 'Về việc ...' hoặc tên cuộc họp đối với BB)."
+      "description": "Trích yếu nội dung văn bản. Với CV bắt đầu bằng 'V/v ...'; với văn bản có tên loại đặt dưới title (ví dụ: 'Về việc ...' hoặc tên cuộc họp đối với BB)."
     },
     "authority": {
       "type": "string",
@@ -60,35 +62,58 @@
     "kinh_gui": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Danh sách nơi nhận tại mục 'Kính gửi:'. 01 phần tử đặt cùng dòng canh giữa; >= 02 phần tử xuống dòng canh thẳng dưới dấu ':' với dấu '-' và tự chuẩn hóa ';' / '.'."
+      "description": "Chỉ render cho CV, TTR, DX, BC, PLL. 01 phần tử đặt cùng dòng canh giữa; >= 02 phần tử tự động thụt vào vùng giữa (~30mm) và căn thẳng dấu '-' dưới dấu ':'."
+    },
+    "meeting_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Thông tin cuộc họp cho Thông báo mời họp (type='TB', ưu tiên theo mẫu ĐLPC) hoặc Giấy mời (type='GM', Mẫu 1.7 QĐ 9779).",
+      "properties": {
+        "lead_text": { "type": "string", "description": "Câu mở đầu (mặc định: 'ĐLPC kính mời các đơn vị tham dự họp như sau:')." },
+        "org_invite": { "type": "string", "description": "Chỉ dùng cho GM: tên cơ quan mời trước cụm 'trân trọng kính mời:'." },
+        "invited": { "type": ["string", "array"], "description": "Chỉ dùng cho GM: thành phần được mời." },
+        "topic": { "type": "string", "description": "Nội dung cuộc họp." },
+        "chair": { "type": "string", "description": "Người chủ trì cuộc họp." },
+        "time": { "type": "string", "description": "Thời gian họp." },
+        "mode": { "type": "string", "description": "Hình thức họp (ví dụ: 'Trực tiếp và trực tuyến qua HNTH.')." },
+        "location": { "type": "string", "description": "Địa điểm duy nhất (nếu chỉ có 1 địa điểm)." },
+        "locations": { "type": "array", "items": { "type": "string" }, "description": "Danh sách địa điểm (ví dụ: ['Cơ sở 1: Phòng họp 702.', 'Cơ sở 2: Hội trường.'])." },
+        "participants": { "type": ["string", "array"], "description": "Thành phần tham dự (cho TB mời họp)." },
+        "preparations": { "type": "array", "items": { "type": "string" }, "description": "Công tác chuẩn bị phân công cho các đơn vị." },
+        "notes": { "type": "string", "description": "Ghi chú thêm (cho GM)." }
+      }
+    },
+    "assignments": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Bảng giao nhiệm vụ / phân công công việc trong thân văn bản (đặc biệt dùng cho GNV hoặc CV/TB có bảng phân công).",
+      "properties": {
+        "headers": { "type": "array", "items": { "type": "string" } },
+        "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+        "col_widths_mm": { "type": "array", "items": { "type": "number" } },
+        "font_size": { "type": "integer", "default": 12 }
+      }
     },
     "blocks": {
       "type": "array",
       "description": "Nội dung chính có cấu trúc (ưu tiên dùng thay cho paragraphs nếu được cung cấp).",
       "items": {
         "type": "object",
-        "required": ["text"],
         "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["heading", "sub", "bullet", "para"],
+            "enum": ["heading", "sub", "bullet", "para", "table"],
             "default": "para",
-            "description": "'heading' (đậm, thụt 10mm), 'sub' (lead đậm + text đứng), 'bullet' (thụt treo 12mm/-4mm, lead đậm + text đứng), 'para' (đoạn thường, hỗ trợ lead đậm và italic)."
+            "description": "'heading', 'sub', 'bullet', 'para', hoặc 'table' (bảng dữ liệu xen trong nội dung)."
           },
-          "lead": {
-            "type": "string",
-            "description": "Tiền tố in đậm đầu đoạn cho 'sub', 'bullet' hoặc 'para' (ví dụ: 'Điều 1. ', '1. ', '- ')."
-          },
-          "text": {
-            "type": "string",
-            "description": "Nội dung văn bản của khối."
-          },
-          "italic": {
-            "type": "boolean",
-            "default": false,
-            "description": "Áp dụng chữ nghiêng cho 'text' khi kind là 'para'."
-          }
+          "lead": { "type": "string", "description": "Tiền tố in đậm đầu đoạn cho 'sub', 'bullet' hoặc 'para'." },
+          "text": { "type": "string", "description": "Nội dung văn bản của khối (bắt buộc trừ khi kind='table')." },
+          "italic": { "type": "boolean", "default": false },
+          "headers": { "type": "array", "items": { "type": "string" } },
+          "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+          "col_widths_mm": { "type": "array", "items": { "type": "number" } },
+          "font_size": { "type": "integer", "default": 12 }
         }
       }
     },
@@ -102,74 +127,81 @@
       "default": true,
       "description": "Tự động bảo đảm đoạn nội dung cuối kết thúc bằng './.' để D-Office nhận dạng chèn chữ ký nháy."
     },
+    "co_signers": {
+      "type": "array",
+      "description": "Danh sách các phòng/đơn vị đồng ký số (dành cho Giấy đề xuất / Tờ trình liên phòng theo Lưu đồ 5 D-Office).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "role": { "type": "string" },
+          "role_sub": { "type": "string" },
+          "name": { "type": "string" }
+        }
+      }
+    },
+    "approval_blocks": {
+      "type": "array",
+      "description": "Khối ký phê duyệt của Lãnh đạo Công ty ở cuối văn bản trình nội bộ D-Office (Lưu đồ 5).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string", "description": "Ví dụ: 'Ý kiến phê duyệt của Phó Giám đốc' hoặc 'Ý kiến phê duyệt của Giám đốc'." },
+          "name": { "type": "string", "description": "Họ tên lãnh đạo phê duyệt để D-Office gắn chữ ký số." }
+        }
+      }
+    },
     "noi_nhan": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Danh sách các dòng dưới mục 'Nơi nhận:' (không cần tự thêm '- ' ở đầu). Mặc định: ['Như trên;', 'Ban GĐ Công ty (báo cáo);', 'Lưu: VT, {unit_code}.'] hoặc ['Thành phần tham dự;', 'Lưu: VT, Hồ sơ.'] với BB."
+      "description": "Danh sách các dòng dưới mục 'Nơi nhận:' (không cần tự thêm '- ' ở đầu)."
     },
     "drafter_code": {
       "type": "string",
-      "description": "Ô số 12 (chỉ dùng khi type khác 'BB'): ký hiệu người soạn thảo và số lượng bản phát hành, đặt dưới 'Nơi nhận:' (ví dụ: 'VTCNTT.(05)')."
+      "description": "Ô số 12: ký hiệu người soạn thảo và số lượng bản phát hành, đặt dưới 'Nơi nhận:'."
     },
-    "left_signer_role": {
-      "type": "string",
-      "default": "THƯ KÝ",
-      "description": "Chỉ dùng khi type là 'BB': chức danh cột ký bên trái."
+    "left_signer_role": { "type": "string", "default": "THƯ KÝ" },
+    "left_signer_name": { "type": "string", "default": "" },
+    "signer_role_top": { "type": "string", "description": "Chức danh ký dòng trên (mặc định 'KT. GIÁM ĐỐC' hoặc 'TRƯỞNG PHÒNG {unit_code}' khi internal_level=true)." },
+    "signer_role_sub": { "type": "string" },
+    "signer_name": { "type": "string", "default": "" },
+    "footer_address": { "type": "string" },
+    "compact": {
+      "type": "boolean",
+      "default": false,
+      "description": "Tùy chọn thu gọn khi tài liệu quá dài cần giảm số trang: giữ lề Trái 30mm, co lề Phải xuống 15mm (vẫn đạt chuẩn QĐ 9779) và giãn dòng 1.05."
     },
-    "left_signer_name": {
+    "appendix_org": {
       "type": "string",
-      "default": "",
-      "description": "Chỉ dùng khi type là 'BB': họ tên người ký cột bên trái."
+      "default": "Công ty Điện lực Đắk Lắk",
+      "description": "Tên đơn vị ghi trong dòng chỉ dẫn phụ lục."
     },
-    "signer_role_top": {
-      "type": "string",
-      "default": "KT. GIÁM ĐỐC",
-      "description": "Dòng trên của chức danh ký bên phải (ví dụ: 'GIÁM ĐỐC', 'KT. GIÁM ĐỐC', 'TL. GIÁM ĐỐC', 'TUQ. GIÁM ĐỐC', 'Q. GIÁM ĐỐC', hoặc 'CHỦ TỌA' khi type='BB')."
-    },
-    "signer_role_sub": {
-      "type": "string",
-      "description": "Dòng dưới của chức danh ký bên phải (ví dụ: 'PHÓ GIÁM ĐỐC', 'CHÁNH VĂN PHÒNG')."
-    },
-    "signer_name": {
-      "type": "string",
-      "default": "",
-      "description": "Họ tên người ký bên phải (không ghi học hàm, học vị)."
-    },
-    "footer_address": {
-      "type": "string",
-      "description": "Ô số 13: thông tin địa chỉ, điện thoại, email, website ở chân trang thứ nhất."
-    }
-  },
-  "examples": [
-    {
-      "type": "CV",
-      "unit_code": "VTCNTT",
-      "number": "Số:       /ĐLPC-VTCNTT",
-      "date_line": "Đắk Lắk, ngày    tháng    năm 2026",
-      "abstract": "V/v triển khai kế hoạch kiểm tra an toàn thông tin năm 2026",
-      "kinh_gui": [
-        "Các phòng chức năng Công ty",
-        "Các đơn vị trực thuộc Công ty"
-      ],
-      "blocks": [
-        {
-          "kind": "para",
-          "text": "Thực hiện Quy định về công tác Văn phòng ban hành kèm theo Quyết định số 9779/QĐ-EVNCPC ngày 31/12/2025."
-        },
-        {
-          "kind": "sub",
-          "lead": "1. Nội dung phối hợp: ",
-          "text": "Các đơn vị rà soát, báo cáo hiện trạng hệ thống trước ngày 15/12/2026."
+    "appendices": {
+      "type": "array",
+      "description": "Danh sách Phụ lục ghép chung vào cùng file .docx trình ký D-Office (mỗi phụ lục tự động đánh số trang riêng từ 1, ẩn trang đầu).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string", "description": "Ví dụ 'Phụ lục' hoặc 'Phụ lục I' (tự sinh theo số lượng nếu bỏ trống)." },
+          "title": { "type": "string", "description": "Tên Phụ lục (tự động chuyển in hoa, đậm)." },
+          "reference": { "type": "string", "description": "Dòng chỉ dẫn nghiêng (mặc định để trống số/ngày cho văn bản điện tử theo QĐ 9779)." },
+          "underline": { "type": "boolean", "default": false },
+          "paragraphs": { "type": "array", "items": { "type": "string" } },
+          "blocks": { "type": "array", "items": { "type": "object" } },
+          "table": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "headers": { "type": "array", "items": { "type": "string" } },
+              "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+              "col_widths_mm": { "type": "array", "items": { "type": "number" } },
+              "font_size": { "type": "integer", "default": 12 }
+            }
+          }
         }
-      ],
-      "noi_nhan": [
-        "Như trên;",
-        "Ban GĐ Công ty (báo cáo);",
-        "Lưu: VT, VTCNTT."
-      ],
-      "signer_role_top": "KT. GIÁM ĐỐC",
-      "signer_role_sub": "PHÓ GIÁM ĐỐC",
-      "signer_name": "Nguyễn Văn A"
+      }
     }
-  ]
+  }
 }
