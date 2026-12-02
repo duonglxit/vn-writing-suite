@@ -1,6 +1,6 @@
 ---
 name: md-to-pdf
-description: Convert Markdown files to high-quality A4 PDF documents for students and colleagues. Features Pygments code syntax highlighting, KaTeX math rendering, page break controls, and clean typography. Activates when user asks to export or print markdown to PDF.
+description: Xuất Markdown sang PDF A4 chất lượng cao (hỗ trợ highlight code Pygments, công thức toán KaTeX, ngắt trang <!-- pagebreak -->). Convert and export Markdown files to high-quality A4 PDF documents.
 ---
 
 # Skill: md-to-pdf
@@ -10,41 +10,41 @@ Sử dụng skill này khi người dùng muốn xuất file Markdown (`.md`) th
 ## Công Cụ Thực Thi
 
 Script thực thi chính:
-`python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py"`
+`python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py"`
 
 ## Hướng Dẫn Sử Dụng
 
 ### 1. Xuất file PDF tiêu chuẩn
 Mặc định lưu file `.pdf` cùng thư mục với file `.md`:
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md"
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md"
 ```
 
 ### 2. Chỉ định tên file PDF đầu ra
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" -o "d:\path\to\bai_giang_tuan_1.pdf"
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" -o "d:\path\to\bai_giang_tuan_1.pdf"
 ```
 
 ### 3. Tự động mở file sau khi xuất
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" --open
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" --open
 ```
 
 ### 4. Xuất khổ giấy ngang (Landscape)
 Phù hợp cho tài liệu có nhiều bảng biểu nhiều cột hoặc khối code dài:
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" --landscape
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\document.md" --landscape
 ```
 
-### 4. Xuất hàng loạt các file trong thư mục
+### 5. Xuất hàng loạt các file trong thư mục
 Xuất tất cả file .md trong một thư mục:
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\folder"
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\folder"
 ```
 
 Quét đệ quy tất cả các thư mục con:
 ```powershell
-python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\folder" --recursive
+python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\md-to-pdf\scripts\md2pdf.py" "d:\path\to\folder" --recursive
 ```
 
 ## Các Tính Năng Đặc Biệt Trong File Markdown

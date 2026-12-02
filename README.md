@@ -13,14 +13,19 @@ Bộ công cụ đóng gói 4 skill phục vụ soạn thảo, biên tập và c
 1. Trên máy mới, chạy:
    ```powershell
    git clone https://github.com/duonglxit/vn-writing-suite.git "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite"
-   pip install -r "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\requirements.txt"
+   python -m pip install -r "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\requirements.txt"
    ```
-3. Khi có bản cập nhật mới trên GitHub, chạy:
+2. Khi có bản cập nhật mới trên GitHub, chạy:
    ```powershell
    git -C "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite" pull
    ```
-   *(Hoặc chạy lại `.\install.ps1` trong thư mục plugin.)*
+   *(Hoặc chạy lại `.\install.ps1` trong thư mục plugin. Lưu ý: nếu `requirements.txt` có thay đổi, bắt buộc chạy lại `.\install.ps1` hoặc `python -m pip install -r "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\requirements.txt"` để cập nhật thư viện Python.)*
+
+### Kiểm tra nhanh sau khi cài
+Mở lại Antigravity (hoặc kiểm tra trong Plugins Manager để chắc chắn `Vietnamese Writing Suite` đang bật) và thử 1 trong các câu sau:
+- `"Kiểm tra thể thức file .docx này theo NĐ 30/2020 & QĐ 9779/QĐ-EVNCPC"`
+- `"Chuyển đổi file PDF/DOCX này sang Markdown"`
+- `"Xuất file Markdown này sang PDF A4"`
 
 ### Lưu ý
 - *(Dành riêng cho `md-to-pdf` trên Windows)*: Yêu cầu có sẵn Microsoft Edge (`msedge.exe`).
-- Mở lại Antigravity (hoặc kiểm tra trong Plugins Manager) để xác nhận plugin `Vietnamese Writing Suite` đang ở trạng thái bật.

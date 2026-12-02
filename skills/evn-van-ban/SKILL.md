@@ -23,8 +23,7 @@ description: >-
    - **Không có tên loại:** Công văn (`CV`).
    - **Có tên loại:** Quyết định (`QD` — quy định trực tiếp hoặc gián tiếp), Tờ trình (`TTr`), Báo cáo (`BC`), Thông báo (`TB`), Phương án (`PA`), Kế hoạch (`KH`), Biên bản (`BB`), Hướng dẫn (`HD`), Giấy mời (`GM`), Giấy giới thiệu (`GGT`)...
 3. Phân biệt hai quy tắc đặt tên file:
-   - **Lưu trữ trong workspace OneDrive (`02.PC_DakLak (Tu_01-07-2025)` theo `GEMINI.md`):**
-     `[YYYY-MM-DD hoặc YYYY]_[MãLoạiVB]_[NoiDungKhongDau]_[Ver].docx`
+   - **Lưu trữ trong workspace (nếu workspace có quy ước trong `GEMINI.md`):** áp dụng theo quy tắc đặt tên và thư mục của workspace đó (ví dụ `[YYYY-MM-DD hoặc YYYY]_[MãLoạiVB]_[NoiDungKhongDau]_[Ver].docx`); nếu không có quy ước riêng, lưu theo thư mục người dùng chỉ định.
    - **File tải lên trình ký trên Hệ thống Văn phòng số (Điều 7.3 QĐ 9779):**
      `[yyyy][TenFileKhongDau].docx` (4 chữ số năm trình ký viết liền + tên file viết không dấu). Nếu người dùng cần bản trình ký trực tiếp, nhắc hoặc xuất thêm bản đặt tên theo chuẩn D-Office.
 
@@ -38,14 +37,14 @@ description: >-
 2. Kiểm tra đủ **5 điều kiện D-Office** (Điều 7.2 QĐ 9779): có chữ `Số:`, có chữ `ngày`, kết thúc nội dung có `./.`, có đủ `Họ tên người ký` (không học hàm/học vị), khoảng trống vùng ký từ **07 đến 11 dòng đơn**.
 3. Nếu đã có file `.docx`, chạy script kiểm tra tự động:
    ```powershell
-   python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\evn-van-ban\scripts\check_format.py" "<duong_dan_file.docx>"
+   python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\evn-van-ban\scripts\check_format.py" "<duong_dan_file.docx>"
    ```
 4. Sửa triệt để các lỗi được cảnh báo trước khi bàn giao cho người dùng.
 
 ### Bước 4: Xuất file `.docx` chuẩn thể thức trình ký
-1. Dùng script tạo văn bản từ JSON theo template chuẩn:
+1. Chuẩn bị dữ liệu JSON đúng cấu trúc trong [data_schema.json](./references/data_schema.json), sau đó dùng script đổ dữ liệu vào template chuẩn:
    ```powershell
-   python "%USERPROFILE%\.gemini\config\plugins\vn-writing-suite\skills\evn-van-ban\scripts\build_docx.py" --input "<data.json>" --output "<out.docx>"
+   python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\evn-van-ban\scripts\build_docx.py" --input "<data.json>" --output "<out.docx>"
    ```
 2. Lưu ý ghép file & phát hành (Điều 7.4 & 7.5 QĐ 9779):
    - Phụ lục dạng Word/Excel **phải ghép vào cùng tệp văn bản chính** trước khi trình ký (trên bản điện tử không điền số/ngày văn bản vào chỗ trống của phụ lục).

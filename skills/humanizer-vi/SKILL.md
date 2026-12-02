@@ -11,7 +11,7 @@ Skill này giúp loại bỏ thói quen hành văn máy móc của LLM trong cá
 
 1. **Khóa sự thật (Không bịa đặt):** Tuyệt đối giữ nguyên tên riêng, số liệu, ngày tháng, thuật ngữ kỹ thuật, đường dẫn, và trích dẫn từ bản gốc. Không tự thêm chi tiết chỉ để câu văn nghe mượt hơn.
 2. **Nói thẳng, bỏ rào đón:** Đưa luận điểm chính lên trước; không viết các đoạn mở đầu kiểu "hâm nóng không khí" hoặc giải thích lại kiến thức nền mà người đọc đã biết.
-3. **Tương thích Markdown & Tài liệu kỹ thuật:** Giữ nguyên code block, bảng biểu, và công thức toán (`$...$` / `$$...$$` nếu tài liệu cần render KaTeX như `md-to-pdf`). Không tự ý chèn emoji vào tài liệu kỹ thuật/báo cáo trừ khi người dùng yêu cầu.
+3. **Tương thích Markdown & Tài liệu kỹ thuật:** Giữ nguyên code block, bảng biểu, thẻ ngắt trang (`<!-- pagebreak -->`), và công thức toán (`$...$` / `$$...$$` nếu tài liệu cần render KaTeX như `md-to-pdf`). Không tự ý chèn emoji vào tài liệu kỹ thuật/báo cáo trừ khi người dùng yêu cầu.
 
 ## 1. 6 Nhóm Bệnh Văn Phong AI Tiếng Việt Cần Loại Bỏ
 
