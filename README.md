@@ -23,6 +23,7 @@ Bộ công cụ đóng gói 4 skill phục vụ soạn thảo, biên tập và c
 
 ### Kiểm tra nhanh sau khi cài
 Mở lại Antigravity (hoặc kiểm tra trong Plugins Manager để chắc chắn `Vietnamese Writing Suite` đang bật) và thử 1 trong các câu sau:
+- `"Biên tập lại đoạn văn bản tiếng Việt này cho tự nhiên, bỏ giọng AI"`
 - `"Kiểm tra thể thức file .docx này theo NĐ 30/2020 & QĐ 9779/QĐ-EVNCPC"`
 - `"Chuyển đổi file PDF/DOCX này sang Markdown"`
 - `"Xuất file Markdown này sang PDF A4"`
