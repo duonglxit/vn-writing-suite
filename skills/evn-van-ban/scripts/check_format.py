@@ -1,9 +1,10 @@
-"""Kiểm tra thể thức và lỗi thường gặp cho file .docx theo QĐ 9779/QĐ-EVNCPC & NĐ 30/2020/NĐ-CP."""
+"""Kiểm tra thể thức, yêu cầu D-Office và lỗi thường gặp cho file .docx theo QĐ 9779/QĐ-EVNCPC & NĐ 30/2020/NĐ-CP."""
 
 import re
 import sys
 from pathlib import Path
 import docx
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 BAD_ABBRS = {
     "VT&CNTT": "VTCNTT",
@@ -16,10 +17,71 @@ BAD_ABBRS = {
     "KHOPC": "KHoPC",
 }
 
+MARGIN_RANGES = {
+    "Trái": (30.0, 35.0),
+    "Phải": (15.0, 20.0),
+    "Trên": (20.0, 25.0),
+    "Dưới": (20.0, 25.0),
+}
+
+PROPER_STARTERS = {"Đắk", "Phú", "Khánh", "Gia", "Quảng", "Huế", "Đà", "Việt", "Miền", "Tây", "Nam", "Bắc"}
+
 
 def mm(emu_val) -> float:
     """Chuyển EMU sang mm."""
     return round(emu_val / 36000, 1) if emu_val else 0.0
+
+
+def _resolve_spacing_pt(p) -> tuple[float, float]:
+    """Lấy Space Before/After hiệu lực (kể cả kế thừa từ Style)."""
+    pf = p.paragraph_format
+    sb = pf.space_before.pt if pf.space_before is not None else None
+    sa = pf.space_after.pt if pf.space_after is not None else None
+    if sb is None and p.style and p.style.paragraph_format.space_before is not None:
+        sb = p.style.paragraph_format.space_before.pt
+    if sa is None and p.style and p.style.paragraph_format.space_after is not None:
+        sa = p.style.paragraph_format.space_after.pt
+    return (sb or 0.0, sa or 0.0)
+
+
+def _resolve_default_font(doc) -> str:
+    """Xác định font mặc định của Style Normal."""
+    try:
+        normal_font = doc.styles["Normal"].font.name
+        if normal_font:
+            return normal_font
+    except KeyError:
+        pass
+    return ""
+
+
+def _estimate_signature_gap_pt(tbl) -> float | None:
+    """Ước lượng khoảng trống vùng ký số ở cột phải bảng cuối (đơn vị pt)."""
+    if len(tbl.columns) < 2:
+        return None
+    right_cell = tbl.rows[0].cells[1]
+    paras = [p for p in right_cell.paragraphs]
+    if len(paras) < 2:
+        return None
+    # Tìm đoạn cuối có tên người ký (không trống) và đoạn chức vụ trước đó
+    non_empty_indices = [i for i, p in enumerate(paras) if p.text.strip()]
+    if len(non_empty_indices) < 2:
+        return None
+    role_idx = non_empty_indices[-2]
+    name_idx = non_empty_indices[-1]
+    gap = 0.0
+    for i in range(role_idx, name_idx + 1):
+        sb, sa = _resolve_spacing_pt(paras[i])
+        if i > role_idx:
+            gap += sb
+        if i < name_idx:
+            gap += sa
+        if role_idx < i < name_idx and not paras[i].text.strip():
+            # Mỗi dòng trống cỡ 13pt chiếm tối thiểu ~13pt
+            sizes = [r.font.size.pt for r in paras[i].runs if r.font.size]
+            line_pt = sizes[0] if sizes else 13.0
+            gap += max(line_pt, 12.0)
+    return gap
 
 
 def check_docx(path: Path) -> list[str]:
@@ -27,17 +89,18 @@ def check_docx(path: Path) -> list[str]:
     doc = docx.Document(str(path))
     issues: list[str] = []
 
-    # 1. Kiểm tra lề trang & ẩn số trang đầu
+    # 1. Kiểm tra lề trang theo khoảng QĐ 9779 & ẩn số trang đầu
     for idx, sec in enumerate(doc.sections, 1):
-        margins = {
-            "Trái": (mm(sec.left_margin), 30.0),
-            "Phải": (mm(sec.right_margin), 20.0),
-            "Trên": (mm(sec.top_margin), 20.0),
-            "Dưới": (mm(sec.bottom_margin), 20.0),
+        actuals = {
+            "Trái": mm(sec.left_margin),
+            "Phải": mm(sec.right_margin),
+            "Trên": mm(sec.top_margin),
+            "Dưới": mm(sec.bottom_margin),
         }
-        for name, (actual, expected) in margins.items():
-            if abs(actual - expected) > 1.5:
-                issues.append(f"[Lề trang Section {idx}] Lề {name} = {actual}mm (quy định: {expected}mm).")
+        for name, actual in actuals.items():
+            lo, hi = MARGIN_RANGES[name]
+            if actual < lo - 0.5 or actual > hi + 0.5:
+                issues.append(f"[Lề trang Section {idx}] Lề {name} = {actual}mm (quy định: {lo:g}–{hi:g}mm).")
         if not sec.different_first_page_header_footer:
             issues.append(f"[Số trang Section {idx}] Chưa bật 'Different First Page' để ẩn số trang thứ nhất.")
 
@@ -48,32 +111,67 @@ def check_docx(path: Path) -> list[str]:
             for cell in row.cells:
                 all_paras.extend(cell.paragraphs)
 
+    default_font = _resolve_default_font(doc)
     non_tnr = 0
-    no_spacing = 0
-    for i, p in enumerate(doc.paragraphs, 1):
-        txt = p.text.strip()
-        if not txt:
+    for p in all_paras:
+        if not p.text.strip():
             continue
+        style_font = p.style.font.name if p.style and p.style.font.name else default_font
         for run in p.runs:
-            if run.font.name and run.font.name.lower() != "times new roman":
+            if not run.text.strip():
+                continue
+            effective_font = run.font.name or style_font
+            if effective_font and effective_font.lower() != "times new roman":
                 non_tnr += 1
-        pf = p.paragraph_format
-        sb = pf.space_before.pt if pf.space_before else 0
-        sa = pf.space_after.pt if pf.space_after else 0
-        if len(txt) > 40 and sb < 6 and sa < 6:
-            no_spacing += 1
+
+    no_spacing = 0
+    for p in doc.paragraphs:
+        txt = p.text.strip()
+        if len(txt) > 40 and p.alignment != WD_ALIGN_PARAGRAPH.CENTER:
+            sb, sa = _resolve_spacing_pt(p)
+            if sb < 6 and sa < 6:
+                no_spacing += 1
 
     if non_tnr:
-        issues.append(f"[Font chữ] Phát hiện {non_tnr} đoạn/cụm chữ không dùng font Times New Roman.")
+        issues.append(f"[Font chữ] Phát hiện {non_tnr} cụm chữ không dùng font Times New Roman.")
     if no_spacing:
         issues.append(f"[Giãn đoạn] Có {no_spacing} đoạn văn bản dài đặt Space Before/After < 6pt.")
 
-    # 3. Kiểm tra nội dung văn bản & lỗi hành văn/viết tắt
+    # 3. Kiểm tra nội dung, viết tắt & yêu cầu D-Office
     full_text = "\n".join(p.text for p in all_paras if p.text.strip())
+    header_text = "\n".join(
+        p.text for row in doc.tables[0].rows for cell in row.cells for p in cell.paragraphs if p.text.strip()
+    ) if doc.tables else "\n".join(p.text for p in doc.paragraphs[:15] if p.text.strip())
 
     for bad, good in BAD_ABBRS.items():
         if bad in full_text:
             issues.append(f"[Viết tắt] Dùng '{bad}' sai chuẩn QĐ 9779 -> sửa thành '{good}'.")
+
+    if re.search(r"\bDLPC\b", full_text):
+        issues.append("[Viết tắt] Dùng 'DLPC' chưa đúng Điều 59 QĐ 9779 -> chuẩn là 'ĐLPC'.")
+
+    if "Số:" not in header_text:
+        issues.append("[D-Office] Phần đầu thiếu chữ 'Số:' để hệ thống nhận dạng cấp số tự động.")
+    elif re.search(r"Số:\s*[1-9]/", header_text):
+        issues.append("[Số, ký hiệu] Số văn bản nhỏ hơn 10 phải thêm số 0 phía trước (ví dụ: 05/...).")
+
+    if "ngày" not in header_text:
+        issues.append("[D-Office] Phần địa danh, thời gian thiếu chữ 'ngày' để hệ thống nhận dạng.")
+    else:
+        if re.search(r"ngày\s+[1-9]\s+tháng", header_text):
+            issues.append("[Ngày tháng] Ngày nhỏ hơn 10 phải thêm số 0 phía trước (ví dụ: ngày 05).")
+        if re.search(r"tháng\s+[12]\s+năm", header_text):
+            issues.append("[Ngày tháng] Tháng 1 và 2 phải thêm số 0 phía trước (ví dụ: tháng 02).")
+
+    if "./." not in full_text:
+        issues.append("[D-Office] Thiếu ký hiệu kết thúc './.' ở cuối nội dung để hệ thống chèn chữ ký nháy.")
+
+    if len(doc.tables) >= 2:
+        sig_gap = _estimate_signature_gap_pt(doc.tables[-1])
+        if sig_gap is not None and sig_gap < 85.0:
+            issues.append(
+                f"[D-Office] Khoảng trống vùng chữ ký (~{sig_gap:.0f}pt) nhỏ hơn mức tối thiểu 07–11 dòng đơn (~90–110pt)."
+            )
 
     if "PHỤ LỤC" in full_text:
         issues.append("[Phụ lục] Phát hiện viết in hoa 'PHỤ LỤC' -> quy định viết thường 'Phụ lục'.")
@@ -81,11 +179,13 @@ def check_docx(path: Path) -> list[str]:
     if re.search(r"(?m)^\s*\d+\.\d+\.\s+", full_text):
         issues.append("[Đánh mục] Phát hiện mục dạng '1.1.' -> điểm trong khoản phải dùng 'a)', 'b)', 'c)'...")
 
-    vv_match = re.search(r"V/v\s+([A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯẠ-Ỹ])", full_text)
-    if vv_match:
-        issues.append(f"[Trích yếu CV] Chữ đầu sau 'V/v' không viết hoa (gặp '{vv_match.group(0)}').")
+    for m in re.finditer(r"V/v\s+([^\s,.;:]+)", full_text):
+        first_word = m.group(1)
+        is_all_caps = len(first_word) >= 2 and first_word.isupper()
+        if first_word[0].isupper() and not is_all_caps and first_word not in PROPER_STARTERS:
+            issues.append(f"[Trích yếu CV] Chữ đầu sau 'V/v' không viết hoa (gặp 'V/v {first_word}').")
 
-    if "Lưu:" in full_text and not re.search(r"Lưu:\s*VT", full_text):
+    if "Lưu:" in full_text and not re.search(r"Lưu:\s*VT\b", full_text):
         issues.append("[Nơi nhận] Mục 'Lưu:' thiếu 'VT' (chuẩn: 'Lưu: VT, <Đơn vị>.').")
 
     if re.search(r"[^\S\r\n](?:[,;:]|\.(?!\.\.))", full_text):

@@ -60,6 +60,22 @@
   3. `Đánh giá, dự báo nguy cơ, sự cố và mức độ tác động`.
   4. `Chi tiết phương án ứng cứu theo từng kịch bản` (hoặc dẫn `<Chi tiết file Excel đính kèm>` khi ghép phụ lục).
 
+### F. Quyết định cá biệt (Mẫu 1.2 & 1.3 Phụ lục I QĐ 9779)
+- **Cấu trúc bắt buộc:**
+  1. **Thẩm quyền ban hành:** `GIÁM ĐỐC CÔNG TY ĐIỆN LỰC ĐẮK LẮK` (cỡ `13–14`, in hoa, đứng, đậm, canh giữa).
+  2. **Phần Căn cứ:** Chữ thường *nghiêng*, mỗi dòng bắt đầu bằng `Căn cứ ...` (cuối dòng `;`), dòng đề nghị cuối cùng `Theo đề nghị của Trưởng phòng ...` (cuối dòng `.`).
+  3. **Từ truyền lệnh:** `QUYẾT ĐỊNH:` (in hoa, đứng, đậm, canh giữa).
+  4. **Các Điều:** `Điều 1.`, `Điều 2.`, `Điều 3.` (lùi đầu dòng `1–1.27 cm`, chữ `Điều X.` in đậm); Quyết định gián tiếp dùng `Điều 1. Ban hành kèm theo Quyết định này ...`; kết thúc điều cuối bằng `./.`.
+  5. **Nơi nhận (góc trái):** Gồm `- Như Điều 3;` (hoặc `- Như Điều ...;`), lãnh đạo/phòng liên quan và `- Lưu: VT, <Đơn vị>.`.
+
+### G. Biên bản cuộc họp / hội nghị (Mẫu 1.9 Phụ lục I QĐ 9779)
+- **Cấu trúc bắt buộc:**
+  1. Tiêu đề: `BIÊN BẢN` (in hoa, đậm) và ngay dưới là tên cuộc họp/hội nghị (chữ thường, đậm, canh giữa).
+  2. Khối thông tin đầu: `Thời gian bắt đầu:`, `Địa điểm:`, `Thành phần tham dự:`, `Chủ trì (chủ tọa):`, `Thư ký (người ghi biên bản):`.
+  3. `Nội dung (theo diễn biến cuộc họp/hội nghị/hội thảo): ...`
+  4. Câu chốt giờ kết thúc: `Cuộc họp kết thúc vào ... giờ ..., ngày ... tháng ... năm 2026./.`
+  5. Bảng ký **2 cột**: bên trái `THƯ KÝ`, bên phải `CHỦ TỌA` (kèm chức vụ chính quyền nếu cần), phía dưới bên trái mới đặt `Nơi nhận:` (`- ...; - Lưu: VT, Hồ sơ.`).
+
 ---
 
 ## 3. Quy trình chuyển đổi từ "Ý chính / Bản nháp" sang Văn bản chuẩn
