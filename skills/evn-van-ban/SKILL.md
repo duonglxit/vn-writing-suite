@@ -48,7 +48,10 @@ description: >-
    ```powershell
    python "$env:USERPROFILE\.gemini\config\plugins\vn-writing-suite\skills\evn-van-ban\scripts\build_docx.py" --input "<data.json>" --output "<out.docx>"
    ```
+   Nếu xuất file tải lên trình ký trên **D-Office** (`[yyyy][TenFileKhongDau].docx`), thêm cờ `--d-office` (hoặc đặt `"d_office": true` trong JSON) để chỉ giữ lại `Số:` và `Đắk Lắk, ngày` cho hệ thống Văn phòng số tự điền số, ký hiệu và ngày tháng ban hành.
 2. Lưu ý ghép file & phát hành (Điều 7.4, 7.5 & Phụ lục I Mục III.1 QĐ 9779):
-   - Phụ lục dạng Word **phải ghép vào cùng tệp văn bản chính** qua trường `appendices` trong JSON (trên bản điện tử để trống số/ngày văn bản ở dòng chỉ dẫn và đánh số trang riêng từ `1` theo từng phụ lục).
+   - Phụ lục dạng Word **phải ghép vào cùng tệp văn bản chính** qua trường `appendices` trong JSON (trên bản điện tử để trống số/ngày văn bản ở dòng chỉ dẫn, mặc định bật gạch chân dưới dòng chỉ dẫn, cỡ chữ tiêu đề `13pt` không giãn đoạn thừa, và đánh số trang riêng từ `1` theo từng phụ lục).
+   - Khi nội dung có đường dẫn web hoặc liên kết, dùng cú pháp `[nhãn hiển thị](https://...)` hoặc URL trần `https://...` trong `blocks`/`paragraphs` để script tự tạo hyperlink xanh gạch chân chuẩn `Times New Roman` 14pt; gạch đầu dòng (`bullet`) mặc định thụt dòng đầu `12.7mm` theo mẫu ĐLPC (`bullet_style: "dlpc"`).
+   - Khi trích xuất bảng từ Excel sang Phụ lục: **lược bỏ các cột phụ trợ không cần thiết** (như cột `Tỷ lệ %`, cột `Ghi chú` trống); với bảng có từ **5–6 cột trở lên** hoặc nhiều dòng, bật `"orientation": "landscape"` và `"dense": true` để tránh rớt chữ và giảm số trang.
    - Phụ lục dạng Excel/bản vẽ/ảnh/scan ký giấy có thể tải riêng ở trường `"file phụ lục"` khi trình ký (hoặc nhúng bảng tổng hợp vào cùng file Word nếu đơn vị yêu cầu).
    - Ghi rõ `(bản giấy)` tại `Nơi nhận:` nếu gửi đơn vị ngoài hoặc nơi chưa kết nối văn bản điện tử; các trường hợp khác mặc định gửi điện tử.

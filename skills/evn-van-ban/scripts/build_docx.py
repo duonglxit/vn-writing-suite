@@ -2,14 +2,16 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 import docx
-from docx.enum.section import WD_SECTION
+from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import parse_xml
+from docx.opc.constants import RELATIONSHIP_TYPE
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from docx.shared import Mm, Pt
+from docx.shared import Mm, Pt, RGBColor
 
 try:
     from PIL import ImageFont
@@ -50,6 +52,75 @@ def set_run_font(run, size=14, bold=False, italic=False):
     run.font.size = Pt(size)
     run.bold = bold
     run.italic = italic
+
+
+_RICH_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)|(https?://[^\s<>\]\[()]+)")
+
+
+def _add_hyperlink(paragraph, url: str, text: str, size=14, bold=False, italic=False):
+    """Chèn hyperlink native (<w:hyperlink>) màu xanh gạch chân chuẩn Times New Roman."""
+    r_id = paragraph.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), r_id)
+    hyperlink.set(qn("w:history"), "1")
+
+    run_el = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rFonts = OxmlElement("w:rFonts")
+    rFonts.set(qn("w:ascii"), "Times New Roman")
+    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    rFonts.set(qn("w:eastAsia"), "Times New Roman")
+    rPr.append(rFonts)
+
+    sz = OxmlElement("w:sz")
+    sz.set(qn("w:val"), str(int(round(size * 2))))
+    szCs = OxmlElement("w:szCs")
+    szCs.set(qn("w:val"), str(int(round(size * 2))))
+    rPr.append(sz)
+    rPr.append(szCs)
+
+    if bold:
+        rPr.append(OxmlElement("w:b"))
+    if italic:
+        rPr.append(OxmlElement("w:i"))
+
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "0563C1")
+    rPr.append(color)
+
+    u = OxmlElement("w:u")
+    u.set(qn("w:val"), "single")
+    rPr.append(u)
+
+    t = OxmlElement("w:t")
+    t.set(qn("xml:space"), "preserve")
+    t.text = text
+
+    run_el.append(rPr)
+    run_el.append(t)
+    hyperlink.append(run_el)
+    paragraph._p.append(hyperlink)
+
+
+def _add_rich_text(paragraph, text: str, size=14, bold=False, italic=False):
+    """Thêm văn bản có hỗ trợ link Markdown [nhãn](url) và URL trần https://..."""
+    pos = 0
+    for m in _RICH_LINK_RE.finditer(text):
+        if m.start() > pos:
+            set_run_font(paragraph.add_run(text[pos : m.start()]), size=size, bold=bold, italic=italic)
+        if m.group(1) and m.group(2):
+            _add_hyperlink(paragraph, m.group(2), m.group(1), size=size, bold=bold, italic=italic)
+            pos = m.end()
+        else:
+            raw_url = m.group(3)
+            stripped = raw_url.rstrip(".,;:!?")
+            trail = raw_url[len(stripped) :]
+            _add_hyperlink(paragraph, stripped, stripped, size=size, bold=bold, italic=italic)
+            if trail:
+                set_run_font(paragraph.add_run(trail), size=size, bold=bold, italic=italic)
+            pos = m.end()
+    if pos < len(text):
+        set_run_font(paragraph.add_run(text[pos:]), size=size, bold=bold, italic=italic)
 
 
 def remove_table_borders(table):
@@ -215,12 +286,13 @@ def _append_end_marker(paragraph):
         set_run_font(paragraph.add_run("./."), size=14)
 
 
-def _add_grid_table(doc, table_data: dict, usable_w: float, default_font_size: int = 12):
+def _add_grid_table(doc, table_data: dict, usable_w: float, default_font_size: int = 12, dense: bool = False):
     """Tạo bảng dữ liệu chuẩn ĐLPC (Table Grid, lặp header khi sang trang, không cắt ngang hàng)."""
     headers = table_data.get("headers", [])
     rows = table_data.get("rows", [])
     if not headers and not rows:
         return
+    is_dense = bool(table_data.get("dense", dense))
     num_cols = len(headers) if headers else len(rows[0])
     total_rows = (1 if headers else 0) + len(rows)
     tbl = doc.add_table(rows=total_rows, cols=num_cols)
@@ -234,12 +306,13 @@ def _add_grid_table(doc, table_data: dict, usable_w: float, default_font_size: i
         widths = [round(usable_w / num_cols, 1) for _ in range(num_cols)]
     set_table_col_widths(tbl, widths)
 
+    cell_pad_tb = "25" if is_dense else "50"
     tblPr = tbl._tbl.tblPr
     tblPr.append(
         parse_xml(
             f'<w:tblCellMar {nsdecls("w")}>'
-            '<w:top w:w="50" w:type="dxa"/><w:left w:w="80" w:type="dxa"/>'
-            '<w:bottom w:w="50" w:type="dxa"/><w:right w:w="80" w:type="dxa"/>'
+            f'<w:top w:w="{cell_pad_tb}" w:type="dxa"/><w:left w:w="80" w:type="dxa"/>'
+            f'<w:bottom w:w="{cell_pad_tb}" w:type="dxa"/><w:right w:w="80" w:type="dxa"/>'
             "</w:tblCellMar>"
         )
     )
@@ -255,8 +328,8 @@ def _add_grid_table(doc, table_data: dict, usable_w: float, default_font_size: i
             cell = hdr_row.cells[c_idx]
             p = cell.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_before = Pt(2)
-            p.paragraph_format.space_after = Pt(2)
+            p.paragraph_format.space_before = Pt(0 if is_dense else 2)
+            p.paragraph_format.space_after = Pt(0 if is_dense else 2)
             set_run_font(p.add_run(str(val)), size=fsize, bold=True)
         r_idx = 1
 
@@ -270,9 +343,9 @@ def _add_grid_table(doc, table_data: dict, usable_w: float, default_font_size: i
             # Canh giữa các cột ngắn (STT, năm, số hiệu cột đầu), các cột văn bản canh trái
             is_short_first = c_idx == 0 and len(str(val)) <= 6
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER if is_short_first else WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.space_before = Pt(2)
-            p.paragraph_format.space_after = Pt(2)
-            p.paragraph_format.line_spacing = 1.1
+            p.paragraph_format.space_before = Pt(0 if is_dense else 2)
+            p.paragraph_format.space_after = Pt(0 if is_dense else 2)
+            p.paragraph_format.line_spacing = 1.0 if is_dense else 1.1
             set_run_font(p.add_run(str(val)), size=fsize)
         r_idx += 1
 
@@ -348,22 +421,32 @@ def _add_blocks_or_paragraphs(doc, data: dict, body_line_spacing: float, usable_
                 p.paragraph_format.space_after = Pt(6)
                 if blk.get("lead"):
                     set_run_font(p.add_run(blk["lead"]), size=14, bold=True)
-                set_run_font(p.add_run(blk["text"]), size=14)
+                _add_rich_text(p, blk["text"], size=14)
             elif btype == "bullet":
-                p.paragraph_format.left_indent = Mm(12)
-                p.paragraph_format.first_line_indent = Mm(-4)
+                bullet_style = data.get("bullet_style", "dlpc")
+                if bullet_style == "hanging":
+                    p.paragraph_format.left_indent = Mm(12)
+                    p.paragraph_format.first_line_indent = Mm(-4)
+                else:
+                    p.paragraph_format.left_indent = Mm(0)
+                    p.paragraph_format.first_line_indent = Mm(12.7)
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(6)
+                txt_val = blk["text"]
                 if blk.get("lead"):
                     set_run_font(p.add_run(blk["lead"]), size=14, bold=True)
-                set_run_font(p.add_run(blk["text"]), size=14)
+                    _add_rich_text(p, txt_val, size=14)
+                else:
+                    if not txt_val.lstrip().startswith(("-", "•", "+")):
+                        txt_val = f"- {txt_val}"
+                    _add_rich_text(p, txt_val, size=14)
             else:
                 p.paragraph_format.first_line_indent = Mm(10)
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(6)
                 if blk.get("lead"):
                     set_run_font(p.add_run(blk["lead"]), size=14, bold=True)
-                set_run_font(p.add_run(blk["text"]), size=14, italic=blk.get("italic", False))
+                _add_rich_text(p, blk["text"], size=14, italic=blk.get("italic", False))
             body_paras.append(p)
     else:
         for para in data.get("paragraphs", []):
@@ -373,7 +456,7 @@ def _add_blocks_or_paragraphs(doc, data: dict, body_line_spacing: float, usable_
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(6)
             p.paragraph_format.line_spacing = body_line_spacing
-            set_run_font(p.add_run(para), size=14)
+            _add_rich_text(p, para, size=14)
             body_paras.append(p)
     return body_paras
 
@@ -463,35 +546,40 @@ def _add_meeting_content(doc, raw_type: str, data: dict, org_text: str, body_lin
 
 
 def _add_noi_nhan_list(container, noi_nhan: list[str], drafter_code: str | None = None, is_cell: bool = True):
-    """Ghi khối 'Nơi nhận:' và danh sách nơi nhận (cỡ 12 nghiêng đậm / 11 đứng)."""
+    """Ghi khối 'Nơi nhận:' và danh sách nơi nhận (cỡ 12 nghiêng đậm / 11 đứng, giãn dòng Single)."""
     pnl = container.paragraphs[0] if is_cell else container.add_paragraph()
     pnl.paragraph_format.space_before = Pt(12)
-    pnl.paragraph_format.space_after = Pt(2)
+    pnl.paragraph_format.space_after = Pt(1)
+    pnl.paragraph_format.line_spacing = 1.0
     set_run_font(pnl.add_run("Nơi nhận:"), size=12, bold=True, italic=True)
     for item in noi_nhan:
         pi = container.add_paragraph()
-        pi.paragraph_format.space_after = Pt(1)
+        pi.paragraph_format.space_before = Pt(0)
+        pi.paragraph_format.space_after = Pt(0)
+        pi.paragraph_format.line_spacing = 1.0
         clean = item.lstrip("- ").strip()
         set_run_font(pi.add_run(f"- {clean}"), size=11)
     if drafter_code:
         pd = container.add_paragraph()
         pd.paragraph_format.space_before = Pt(4)
+        pd.paragraph_format.space_after = Pt(0)
+        pd.paragraph_format.line_spacing = 1.0
         set_run_font(pd.add_run(drafter_code), size=11)
 
 
 def _add_signature_cell(cell, role_top: str, role_sub: str | None, signer_name: str, gap_pt: float = 98):
-    """Dựng 1 cột chữ ký chuẩn D-Office với khoảng trống ký số 07–11 dòng đơn."""
+    """Dựng 1 cột chữ ký chuẩn D-Office với khoảng trống ký số 07–11 dòng đơn (cỡ 14pt đồng bộ nội dung)."""
     p1 = cell.paragraphs[0]
     p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p1.paragraph_format.space_before = Pt(12)
     p1.paragraph_format.space_after = Pt(0)
-    set_run_font(p1.add_run(role_top), size=13, bold=True)
+    set_run_font(p1.add_run(role_top), size=14, bold=True)
 
     if role_sub:
         p2 = cell.add_paragraph()
         p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p2.paragraph_format.space_after = Pt(0)
-        set_run_font(p2.add_run(role_sub), size=13, bold=True)
+        set_run_font(p2.add_run(role_sub), size=14, bold=True)
 
     p_space = cell.add_paragraph()
     p_space.paragraph_format.space_before = Pt(gap_pt)
@@ -501,7 +589,7 @@ def _add_signature_cell(cell, role_top: str, role_sub: str | None, signer_name: 
 
     p_name = cell.add_paragraph()
     p_name.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    set_run_font(p_name.add_run(signer_name), size=13, bold=True)
+    set_run_font(p_name.add_run(signer_name), size=14, bold=True)
 
 
 def _add_appendix(doc, idx: int, total: int, app_data: dict, default_org: str, year_str: str, compact: bool):
@@ -509,28 +597,39 @@ def _add_appendix(doc, idx: int, total: int, app_data: dict, default_org: str, y
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
     left_margin_mm = 30.0
     right_margin_mm = 15.0 if compact else 20.0
-    usable_w = 210.0 - left_margin_mm - right_margin_mm
-    sec.page_width = Mm(210)
-    sec.page_height = Mm(297)
+    orientation = str(app_data.get("orientation", "portrait")).strip().lower()
+    if orientation == "landscape":
+        sec.orientation = WD_ORIENT.LANDSCAPE
+        sec.page_width = Mm(297)
+        sec.page_height = Mm(210)
+        usable_w = 297.0 - left_margin_mm - right_margin_mm
+    else:
+        sec.page_width = Mm(210)
+        sec.page_height = Mm(297)
+        usable_w = 210.0 - left_margin_mm - right_margin_mm
     sec.left_margin = Mm(left_margin_mm)
     sec.right_margin = Mm(right_margin_mm)
     sec.top_margin = Mm(20)
     sec.bottom_margin = Mm(20)
     add_page_number_header(sec, restart_at_one=True)
 
+    title_size = int(app_data.get("title_size", 13))
     default_label = "Phụ lục" if total == 1 else f"Phụ lục {ROMAN_NUMERALS[idx] if idx < len(ROMAN_NUMERALS) else idx + 1}"
     label = app_data.get("label", default_label)
     p_lbl = doc.add_paragraph()
     p_lbl.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_lbl.paragraph_format.space_before = Pt(0)
-    p_lbl.paragraph_format.space_after = Pt(3)
-    set_run_font(p_lbl.add_run(label), size=14, bold=True)
+    p_lbl.paragraph_format.space_after = Pt(0)
+    p_lbl.paragraph_format.line_spacing = 1.05
+    set_run_font(p_lbl.add_run(label), size=title_size, bold=True)
 
     if app_data.get("title"):
         p_t = doc.add_paragraph()
         p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_t.paragraph_format.space_after = Pt(3)
-        set_run_font(p_t.add_run(app_data["title"].upper()), size=14, bold=True)
+        p_t.paragraph_format.space_before = Pt(0)
+        p_t.paragraph_format.space_after = Pt(0)
+        p_t.paragraph_format.line_spacing = 1.05
+        set_run_font(p_t.add_run(app_data["title"].upper()), size=title_size, bold=True)
 
     ref_default = f"(Kèm theo văn bản số: ..... ngày .... tháng .... năm {year_str} của {default_org})"
     ref_text = app_data.get("reference", ref_default)
@@ -539,13 +638,13 @@ def _add_appendix(doc, idx: int, total: int, app_data: dict, default_org: str, y
         p_ref.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_ref.paragraph_format.space_after = Pt(10)
         set_run_font(p_ref.add_run(ref_text), size=13, italic=True)
-        if app_data.get("underline"):
+        if app_data.get("underline", True):
             ref_w = min(usable_w * 0.45, max(35.0, measure_text_mm(ref_text, 13, False) * 0.42))
             add_vml_rule(p_ref, round(ref_w, 1), top_pt=16.5)
 
     _add_blocks_or_paragraphs(doc, app_data, 1.05 if compact else 1.15, usable_w)
     if app_data.get("table"):
-        _add_grid_table(doc, app_data["table"], usable_w)
+        _add_grid_table(doc, app_data["table"], usable_w, dense=bool(app_data.get("dense", False)))
 
 
 def build_document(data: dict, output_path: Path):
@@ -574,6 +673,8 @@ def build_document(data: dict, output_path: Path):
     default_parent = "CÔNG TY ĐIỆN LỰC ĐẮK LẮK" if is_internal else "TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG"
     default_org = f"PHÒNG {unit_code}" if is_internal else "CÔNG TY ĐIỆN LỰC ĐẮK LẮK"
     parent_org = data.get("parent_org", default_parent)
+    if parent_org == "TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG" and not is_internal:
+        parent_org = "TỔNG CÔNG TY\nĐIỆN LỰC MIỀN TRUNG"
     org_text = data.get("org", default_org)
 
     if raw_type == "CV":
@@ -582,21 +683,28 @@ def build_document(data: dict, output_path: Path):
         default_num = "Số:       "
     else:
         default_num = f"Số:       /{doc_code}-ĐLPC"
-    num_text = data.get("number", default_num)
+    raw_num_text = data.get("number", default_num)
+    num_text = raw_num_text
     quoc_hieu = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM"
     tieu_ngu = "Độc lập - Tự do - Hạnh phúc"
-    date_text = data.get("date_line", "Đắk Lắk, ngày    tháng    năm 2026")
+    raw_date_text = data.get("date_line", "Đắk Lắk, ngày    tháng    năm 2026")
+    date_text = raw_date_text
+    if data.get("d_office"):
+        num_text = "Số:"
+        locality = raw_date_text.split(",")[0].strip() if "," in raw_date_text else "Đắk Lắk"
+        date_text = f"{locality}, ngày"
 
     # Tự động tính bề rộng bảng Header vừa khít nội dung chữ, chỉ nới bảng khi chữ vượt vùng in
+    parent_need = max((measure_text_mm(ln, 12, False) for ln in parent_org.splitlines() if ln.strip()), default=0.0)
     left_need = max(
-        measure_text_mm(parent_org, 12, False),
+        parent_need,
         measure_text_mm(org_text, 12, True),
-        measure_text_mm(num_text, 13, False),
+        measure_text_mm(raw_num_text, 13, False),
     ) + 3.0
     right_need = max(
         measure_text_mm(quoc_hieu, 12, True),
         measure_text_mm(tieu_ngu, 13, True),
-        measure_text_mm(date_text, 13, True),
+        measure_text_mm(raw_date_text, 13, True),
     ) + 3.0
     if left_need + right_need <= usable_w:
         extra = usable_w - (left_need + right_need)
@@ -609,8 +717,9 @@ def build_document(data: dict, output_path: Path):
         overflow = (left_w + right_w) - usable_w
         tbl_ind_mm = max(-10.0, -round(overflow / 2.0, 2))
 
-    # 1. Bảng Header 2 cột (tự động co giãn chống rớt chữ)
-    hdr_tbl = doc.add_table(rows=1, cols=2)
+    # 1. Bảng Header 2 cột (tách hàng Số/Ngày tháng ngang hàng tuyệt đối)
+    hdr_rows = 3 if raw_type == "CV" else 2
+    hdr_tbl = doc.add_table(rows=hdr_rows, cols=2)
     remove_table_borders(hdr_tbl)
     set_header_table_layout(hdr_tbl, [left_w, right_w], tbl_ind_mm=tbl_ind_mm)
     c_left, c_right = hdr_tbl.rows[0].cells
@@ -627,19 +736,6 @@ def build_document(data: dict, output_path: Path):
     org_rule_mm = round(min(36.0, max(20.0, measure_text_mm(org_text, 12, True) * 0.43)), 1)
     add_vml_rule(p2, org_rule_mm, top_pt=14.5)
 
-    p_so = c_left.add_paragraph()
-    p_so.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_so.paragraph_format.space_before = Pt(5.5)
-    p_so.paragraph_format.space_after = Pt(6)
-    set_run_font(p_so.add_run(num_text), size=13)
-
-    if raw_type == "CV":
-        p_vv = c_left.add_paragraph()
-        p_vv.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_vv.paragraph_format.space_before = Pt(6)
-        p_vv.paragraph_format.space_after = Pt(6)
-        set_run_font(p_vv.add_run(data.get("abstract", "V/v ...")), size=12)
-
     pr1 = c_right.paragraphs[0]
     pr1.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pr1.paragraph_format.space_after = Pt(0)
@@ -652,10 +748,35 @@ def build_document(data: dict, output_path: Path):
     tn_rule_mm = round(measure_text_mm(tieu_ngu, 13, True) - 0.5, 1)
     add_vml_rule(pr2, tn_rule_mm, top_pt=16.0)
 
-    pr_date = c_right.add_paragraph()
-    pr_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    pr_date.paragraph_format.space_before = Pt(4)
+    c_so, c_date = hdr_tbl.rows[1].cells
+    p_so = c_so.paragraphs[0]
+    if data.get("d_office"):
+        p_so.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        so_ind = max(0.0, (left_w - measure_text_mm(raw_num_text, 13, False)) / 2.0)
+        p_so.paragraph_format.left_indent = Mm(round(so_ind, 1))
+    else:
+        p_so.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_so.paragraph_format.space_before = Pt(3)
+    p_so.paragraph_format.space_after = Pt(3)
+    set_run_font(p_so.add_run(num_text), size=13)
+
+    pr_date = c_date.paragraphs[0]
+    if data.get("d_office"):
+        pr_date.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        date_ind = max(0.0, (right_w - measure_text_mm(raw_date_text, 13, False)) / 2.0)
+        pr_date.paragraph_format.left_indent = Mm(round(date_ind, 1))
+    else:
+        pr_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pr_date.paragraph_format.space_before = Pt(3)
+    pr_date.paragraph_format.space_after = Pt(3)
     set_run_font(pr_date.add_run(date_text), size=13, italic=True)
+
+    if raw_type == "CV":
+        p_vv = hdr_tbl.rows[2].cells[0].paragraphs[0]
+        p_vv.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_vv.paragraph_format.space_before = Pt(2)
+        p_vv.paragraph_format.space_after = Pt(4)
+        set_run_font(p_vv.add_run(data.get("abstract", "V/v ...")), size=12)
 
     # 2. Tên loại & Trích yếu (văn bản có tên loại)
     default_titles = {
@@ -762,6 +883,7 @@ def build_document(data: dict, output_path: Path):
         ftr_tbl = doc.add_table(rows=1, cols=2)
         remove_table_borders(ftr_tbl)
         set_table_col_widths(ftr_tbl, [usable_w / 2.0, usable_w / 2.0])
+        ftr_tbl.rows[0]._tr.get_or_add_trPr().append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
         fl, fr = ftr_tbl.rows[0].cells
         _add_signature_cell(fl, data.get("left_signer_role", "THƯ KÝ"), None, data.get("left_signer_name", ""))
         _add_signature_cell(
@@ -787,6 +909,7 @@ def build_document(data: dict, output_path: Path):
         ftr_tbl = doc.add_table(rows=1, cols=2)
         remove_table_borders(ftr_tbl)
         set_table_col_widths(ftr_tbl, [usable_w / 2.0, usable_w / 2.0])
+        ftr_tbl.rows[0]._tr.get_or_add_trPr().append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
         fl, fr = ftr_tbl.rows[0].cells
         _add_noi_nhan_list(fl, noi_nhan, data.get("drafter_code"), is_cell=True)
         default_role = f"TRƯỞNG PHÒNG {unit_code}" if is_internal else "KT. GIÁM ĐỐC"
@@ -832,8 +955,8 @@ def build_document(data: dict, output_path: Path):
 
     # 7. Phụ lục ghép chung tệp trình ký (đánh số trang riêng theo từng Phụ lục)
     appendices = data.get("appendices", [])
-    year_str = "2026"
-    for part in date_text.split():
+    year_str = str(data.get("year", "2026"))
+    for part in raw_date_text.split():
         if part.isdigit() and len(part) == 4:
             year_str = part
     app_org = data.get("appendix_org", "Công ty Điện lực Đắk Lắk")
@@ -849,6 +972,11 @@ def main() -> int:
     parser.add_argument("--input", help="Đường dẫn file JSON nội dung")
     parser.add_argument("--output", required=True, help="Đường dẫn file .docx đầu ra")
     parser.add_argument("--demo", action="store_true", help="Tạo file Công văn mẫu để kiểm thử")
+    parser.add_argument(
+        "--d-office",
+        action="store_true",
+        help="Xuất bản trình ký D-Office: để trống sau 'Số:' và '<Địa danh>, ngày' để hệ thống tự điền",
+    )
     args = parser.parse_args()
 
     if args.demo:
@@ -867,6 +995,9 @@ def main() -> int:
         }
     else:
         data = json.loads(Path(args.input).read_text(encoding="utf-8"))
+
+    if args.d_office:
+        data["d_office"] = True
 
     build_document(data, Path(args.output))
     print(f"Đã tạo file chuẩn thể thức: {args.output}")

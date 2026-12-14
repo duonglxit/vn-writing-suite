@@ -37,6 +37,11 @@
       "default": "Đắk Lắk, ngày    tháng    năm 2026",
       "description": "Dòng địa danh và thời gian ban hành (bắt buộc giữ chữ 'ngày' để D-Office nhận dạng; ngày < 10 và tháng 1, 2 thêm số 0 phía trước)."
     },
+    "d_office": {
+      "type": "boolean",
+      "default": false,
+      "description": "Khi true (hoặc truyền cờ --d-office cho build_docx.py), xuất bản trình ký D-Office: chỉ giữ 'Số:' (bỏ /ĐLPC-...) và '<Địa danh>, ngày' (bỏ tháng/năm) để hệ thống Văn phòng số tự điền."
+    },
     "title": {
       "type": "string",
       "description": "Tên loại văn bản khi type khác 'CV' (tự điền mặc định theo type nếu bỏ trống, ví dụ: 'THÔNG BÁO MỜI HỌP', 'GIẤY ĐỀ XUẤT', 'PHIẾU GIAO NHIỆM VỤ')."
@@ -94,9 +99,15 @@
         "font_size": { "type": "integer", "default": 12 }
       }
     },
+    "bullet_style": {
+      "type": "string",
+      "enum": ["dlpc", "hanging"],
+      "default": "dlpc",
+      "description": "Kiểu thụt lề gạch đầu dòng ('dlpc': thụt dòng đầu 12.7mm, dòng 2 về lề trái 0mm theo mẫu ĐLPC; 'hanging': thụt treo 12mm/-4mm)."
+    },
     "blocks": {
       "type": "array",
-      "description": "Nội dung chính có cấu trúc (ưu tiên dùng thay cho paragraphs nếu được cung cấp).",
+      "description": "Nội dung chính có cấu trúc (ưu tiên dùng thay cho paragraphs nếu được cung cấp). Hỗ trợ liên kết [nhãn](https://...) và URL trần https://... tự động gắn hyperlink.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -187,7 +198,23 @@
           "label": { "type": "string", "description": "Ví dụ 'Phụ lục' hoặc 'Phụ lục I' (tự sinh theo số lượng nếu bỏ trống)." },
           "title": { "type": "string", "description": "Tên Phụ lục (tự động chuyển in hoa, đậm)." },
           "reference": { "type": "string", "description": "Dòng chỉ dẫn nghiêng (mặc định để trống số/ngày cho văn bản điện tử theo QĐ 9779)." },
-          "underline": { "type": "boolean", "default": false },
+          "underline": { "type": "boolean", "default": true },
+          "orientation": {
+            "type": "string",
+            "enum": ["portrait", "landscape"],
+            "default": "portrait",
+            "description": "Khổ giấy của Phụ lục ('portrait' dọc hoặc 'landscape' ngang cho bảng nhiều cột)."
+          },
+          "title_size": {
+            "type": "integer",
+            "default": 13,
+            "description": "Cỡ chữ tiêu đề Phụ lục (mặc định 13pt theo mẫu thực tế ĐLPC)."
+          },
+          "dense": {
+            "type": "boolean",
+            "default": false,
+            "description": "Thu gọn padding ô bảng và giãn dòng 1.0 để giảm số trang cho bảng nhiều dòng."
+          },
           "paragraphs": { "type": "array", "items": { "type": "string" } },
           "blocks": { "type": "array", "items": { "type": "object" } },
           "table": {
@@ -197,7 +224,8 @@
               "headers": { "type": "array", "items": { "type": "string" } },
               "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
               "col_widths_mm": { "type": "array", "items": { "type": "number" } },
-              "font_size": { "type": "integer", "default": 12 }
+              "font_size": { "type": "integer", "default": 12 },
+              "dense": { "type": "boolean", "default": false }
             }
           }
         }
