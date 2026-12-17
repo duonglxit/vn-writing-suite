@@ -26,7 +26,7 @@
     },
     "org": {
       "type": "string",
-      "description": "Tên cơ quan, tổ chức ban hành văn bản (in hoa, đậm). Mặc định: 'CÔNG TY ĐIỆN LỰC ĐẮK LẮK' (hoặc 'PHÒNG {unit_code}' khi internal_level=true)."
+      "description": "Tên cơ quan, tổ chức ban hành văn bản (in hoa, đậm). Mặc định: 'CÔNG TY ĐIỆN LỰC ĐẮK LẮK' (hoặc 'PHÒNG {unit_code}' khi internal_level=true; lưu ý nên giữ dạng viết tắt chuẩn như 'PHÒNG VTCNTT' để không tràn sang cột Quốc hiệu)."
     },
     "number": {
       "type": "string",
@@ -116,7 +116,7 @@
             "type": "string",
             "enum": ["heading", "sub", "bullet", "para", "table"],
             "default": "para",
-            "description": "'heading', 'sub', 'bullet', 'para', hoặc 'table' (bảng dữ liệu xen trong nội dung)."
+            "description": "'heading' (mục lớn I, II... in đậm), 'sub' (khoản có tiêu đề 1., 2.... mặc định in đậm), 'bullet', 'para' (đoạn thường hoặc điểm con a), b)...), hoặc 'table' (bảng dữ liệu xen trong nội dung)."
           },
           "lead": { "type": "string", "description": "Tiền tố in đậm đầu đoạn cho 'sub', 'bullet' hoặc 'para'." },
           "text": { "type": "string", "description": "Nội dung văn bản của khối (bắt buộc trừ khi kind='table')." },
@@ -151,9 +151,15 @@
         }
       }
     },
+    "approval_layout": {
+      "type": "string",
+      "enum": ["auto", "vertical", "horizontal"],
+      "default": "auto",
+      "description": "Bố cục khối phê duyệt: 'auto' (mặc định: khác cấp như Phó Giám đốc -> Giám đốc xếp dọc; cùng cấp xếp ngang), 'vertical' (xếp dọc), 'horizontal' (xếp ngang)."
+    },
     "approval_blocks": {
       "type": "array",
-      "description": "Khối ký phê duyệt của Lãnh đạo Công ty ở cuối văn bản trình nội bộ D-Office (Lưu đồ 5).",
+      "description": "Khối ký phê duyệt của Lãnh đạo Công ty ở cuối văn bản trình nội bộ D-Office (Lưu đồ 5). Khác cấp (vd: Phó Giám đốc và Giám đốc) mặc định xếp dọc; cùng cấp xếp ngang.",
       "items": {
         "type": "object",
         "additionalProperties": false,

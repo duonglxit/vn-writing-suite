@@ -63,7 +63,7 @@ Tùy ngữ cảnh chọn **1 trong 2** biến thể sau (ưu tiên mẫu **Giấ
 - **Kết thúc:** `Kính đề nghị Giám đốc xem xét giải quyết./.` (hoặc `...xem xét, phê duyệt./.`).
 - **Ký số Lưu đồ 5 D-Office:**
   - Nếu 1 phòng trình: bảng 2 cột (`Nơi nhận:` | `TRƯỞNG PHÒNG ...`).
-  - Nếu **liên phòng phối hợp** (VD: Kinh doanh + VTCNTT): dùng `co_signers` (`PHÒNG KINH DOANH | PHÒNG VTCNTT`), bên dưới đặt khối **`Ý kiến phê duyệt của Phó Giám đốc`** và/hoặc **`Ý kiến phê duyệt của Giám đốc`** kèm họ tên để D-Office gắn chữ ký số phê duyệt.
+  - Nếu **liên phòng phối hợp** (VD: Kinh doanh + VTCNTT): dùng `co_signers` (`PHÒNG KINH DOANH | PHÒNG VTCNTT`), bên dưới đặt `approval_blocks` (`Ý kiến phê duyệt của Phó Giám đốc` và `Ý kiến phê duyệt của Giám đốc` — nguyên tắc: **cùng cấp xếp ngang, khác cấp như Phó Giám đốc → Giám đốc xếp dọc**; `build_docx.py` tự xử lý, không chèn thêm bảng thủ công để tránh lặp).
 
 #### B2. Tờ trình chính thức (`TTR`)
 - Dùng khi trình cấp trên ngoài Công ty (EVNCPC) hoặc trình ban hành phương án/đề án chính quy: header có `TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG / CÔNG TY ĐIỆN LỰC ĐẮK LẮK`, tên loại `TỜ TRÌNH`, `Nơi nhận:` có `- Như trên;`.

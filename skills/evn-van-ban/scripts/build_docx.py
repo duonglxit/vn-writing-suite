@@ -417,11 +417,13 @@ def _add_blocks_or_paragraphs(doc, data: dict, body_line_spacing: float, usable_
                 set_run_font(p.add_run(blk["text"]), size=14, bold=True)
             elif btype == "sub":
                 p.paragraph_format.first_line_indent = Mm(10)
-                p.paragraph_format.space_before = Pt(3)
+                p.paragraph_format.space_before = Pt(6)
                 p.paragraph_format.space_after = Pt(6)
                 if blk.get("lead"):
                     set_run_font(p.add_run(blk["lead"]), size=14, bold=True)
-                _add_rich_text(p, blk["text"], size=14)
+                    _add_rich_text(p, blk["text"], size=14)
+                else:
+                    set_run_font(p.add_run(blk["text"]), size=14, bold=blk.get("bold", True))
             elif btype == "bullet":
                 bullet_style = data.get("bullet_style", "dlpc")
                 if bullet_style == "hanging":
@@ -920,21 +922,48 @@ def build_document(data: dict, output_path: Path):
             data.get("signer_name", ""),
         )
 
-    for ab in approval_blocks:
-        p_lbl = doc.add_paragraph()
-        p_lbl.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_lbl.paragraph_format.space_before = Pt(14)
-        p_lbl.paragraph_format.space_after = Pt(0)
-        set_run_font(p_lbl.add_run(ab.get("label", "Ý kiến phê duyệt của Giám đốc")), size=13, bold=True)
-        if ab.get("name"):
-            p_sp = doc.add_paragraph()
-            p_sp.paragraph_format.space_before = Pt(85)
-            p_sp.paragraph_format.space_after = Pt(0)
-            p_sp.paragraph_format.line_spacing = Pt(1)
-            set_run_font(p_sp.add_run(""), size=1)
-            p_nm = doc.add_paragraph()
-            p_nm.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            set_run_font(p_nm.add_run(ab["name"]), size=13, bold=True)
+    approval_layout = data.get("approval_layout", "auto").strip().lower()
+    if approval_layout == "auto" and len(approval_blocks) >= 2:
+        # Khác cấp (vd: Phó Giám đốc và Giám đốc) -> xếp dọc; cùng cấp -> xếp ngang
+        labels_norm = [ab.get("label", "").lower() for ab in approval_blocks]
+        has_pgd = any("phó giám đốc" in lb for lb in labels_norm)
+        has_gd = any("giám đốc" in lb and "phó giám đốc" not in lb for lb in labels_norm)
+        approval_layout = "vertical" if (has_pgd and has_gd) else "horizontal"
+
+    if approval_layout == "horizontal" and len(approval_blocks) >= 2:
+        p_ab_sp = doc.add_paragraph()
+        p_ab_sp.paragraph_format.space_before = Pt(8)
+        p_ab_sp.paragraph_format.space_after = Pt(0)
+        ab_tbl = doc.add_table(rows=1, cols=len(approval_blocks))
+        remove_table_borders(ab_tbl)
+        ab_col_w = round(usable_w / len(approval_blocks), 1)
+        set_table_col_widths(ab_tbl, [ab_col_w] * len(approval_blocks))
+        ab_tbl.rows[0]._tr.get_or_add_trPr().append(parse_xml(f'<w:cantSplit {nsdecls("w")}/>'))
+        for idx, ab in enumerate(approval_blocks):
+            _add_signature_cell(
+                ab_tbl.rows[0].cells[idx],
+                ab.get("label", "Ý KIẾN PHÊ DUYỆT CỦA GIÁM ĐỐC").upper(),
+                None,
+                ab.get("name", ""),
+            )
+    else:
+        for ab in approval_blocks:
+            p_lbl = doc.add_paragraph()
+            p_lbl.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_lbl.paragraph_format.space_before = Pt(14)
+            p_lbl.paragraph_format.space_after = Pt(0)
+            p_lbl.paragraph_format.keep_with_next = True
+            set_run_font(p_lbl.add_run(ab.get("label", "Ý kiến phê duyệt của Giám đốc")), size=13, bold=True)
+            if ab.get("name"):
+                p_sp = doc.add_paragraph()
+                p_sp.paragraph_format.space_before = Pt(85)
+                p_sp.paragraph_format.space_after = Pt(0)
+                p_sp.paragraph_format.line_spacing = Pt(1)
+                p_sp.paragraph_format.keep_with_next = True
+                set_run_font(p_sp.add_run(""), size=1)
+                p_nm = doc.add_paragraph()
+                p_nm.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                set_run_font(p_nm.add_run(ab["name"]), size=13, bold=True)
 
     if co_signers:
         _add_noi_nhan_list(doc, noi_nhan, data.get("drafter_code"), is_cell=False)

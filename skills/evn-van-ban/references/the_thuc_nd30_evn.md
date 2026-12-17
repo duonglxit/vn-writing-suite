@@ -24,7 +24,7 @@
 
 ### Cột trái: Tên cơ quan & Số ký hiệu
 - **Cơ quan chủ quản trực tiếp:** `TỔNG CÔNG TY ĐIỆN LỰC MIỀN TRUNG` (cỡ `12–13`, in hoa, đứng).
-- **Cơ quan ban hành:** `CÔNG TY ĐIỆN LỰC ĐẮK LẮK` (cỡ `12–13`, in hoa, đứng, **đậm**; không viết tắt).
+- **Cơ quan ban hành:** `CÔNG TY ĐIỆN LỰC ĐẮK LẮK` (cỡ `12–13`, in hoa, đứng, **đậm**; không viết tắt). Riêng văn bản nội bộ cấp Phòng (Lưu đồ 4, 5 D-Office) đặt cơ quan chủ quản `CÔNG TY ĐIỆN LỰC ĐẮK LẮK` và cơ quan ban hành dạng viết tắt chuẩn Chương VII (`PHÒNG VTCNTT`, `PHÒNG TCNS`...) để tránh tràn sang cột Quốc hiệu bên phải.
 - Dưới tên cơ quan ban hành có **đường kẻ ngang nét liền** dài `1/3` đến `1/2` độ dài dòng chữ, đặt cân đối.
 - **Số, ký hiệu (ô số 3):**
   - Từ `Số:` trình bày chữ in thường, cỡ `13` đứng; **số `< 10` phải thêm số `0` phía trước** (ví dụ `05`). Ký hiệu in hoa, cỡ `13` đứng. Không cách chữ quanh dấu `/`, `-`, `+`.
